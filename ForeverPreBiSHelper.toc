@@ -1,0 +1,45 @@
+## Interface: 16001
+## Title: WoW Forever Pre-BiS Helper
+## Notes: Pre-raid best-in-slot gear for every class and role, as tasks and plans, with a travel arrow that uses your flight paths, boats and zeppelins.
+## Version: 1.0.0
+## IconTexture: Interface\Icons\INV_Misc_Map_01
+## SavedVariables: ForeverPreBiSDB
+## SavedVariablesPerCharacter: ForeverPreBiSCharDB
+
+Core\Init.lua
+Data\Maps.lua
+Data\Taxi.lua
+Data\Transports.lua
+Data\Borders.lua
+Data\Places.lua
+Core\Conditions.lua
+Core\Parser.lua
+Core\Goals.lua
+Core\Tasks.lua
+Nav\Maps.lua
+Nav\Taxi.lua
+Nav\Planner.lua
+Nav\Navigator.lua
+UI\Theme.lua
+UI\Main.lua
+UI\Now.lua
+UI\Gear.lua
+UI\Board.lua
+UI\Plans.lua
+UI\Options.lua
+UI\Arrow.lua
+UI\Pins.lua
+UI\Pins.xml
+UI\Minimap.lua
+Packs\Templates.lua
+Packs\Classes.lua
+Packs\Warrior.lua
+Packs\Paladin.lua
+Packs\Hunter.lua
+Packs\Rogue.lua
+Packs\Priest.lua
+Packs\PriestShadow.lua
+Packs\Shaman.lua
+Packs\Mage.lua
+Packs\Warlock.lua
+Packs\Druid.lua
