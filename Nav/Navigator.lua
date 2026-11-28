@@ -239,6 +239,10 @@ local function tick()
 		end
 	end
 	if now - lastReplan > REPLAN_EVERY then
+		-- another goal of the step may be nearer now
+		local before = target
+		Nav.Sync()
+		if target ~= before then return end
 		-- the nearest place (e.g. auction house) can change on the way
 		if loc and loc.kind == "place" then
 			local p = Nav.Resolve(loc)
@@ -310,6 +314,34 @@ function Nav.TaskCosts()
 	costCache, costTime = {}, now
 	for i, t in ipairs(tasks) do costCache[t] = costs[i] end
 	return costCache
+end
+
+-- Index of the nearest of several locations (by travel time from here), cached a few seconds
+-- per key (the step they belong to). Falls back to the first one inside instances.
+local nearCache = setmetatable({}, { __mode = "k" })
+function Nav.Nearest(key, locs)
+	local now = GetTime()
+	local cached = nearCache[key]
+	if cached and now - cached.time < 3 and cached.count == #locs then return cached.index end
+	local best = 1
+	local start = Maps.PlayerPoint()
+	if start then
+		local points, from = {}, {}
+		for i, l in ipairs(locs) do
+			local p = Nav.Resolve(l)
+			if p then
+				points[#points + 1] = p
+				from[#points] = i
+			end
+		end
+		local costs = Planner.Costs(start, points)
+		local bestCost = math.huge
+		for k = 1, #points do
+			if costs[k] and costs[k] < bestCost then best, bestCost = from[k], costs[k] end
+		end
+	end
+	nearCache[key] = { time = now, index = best, count = #locs }
+	return best
 end
 
 ns.Listen("TASK_SELECTED", function() Nav.Sync() end)

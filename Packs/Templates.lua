@@ -118,8 +118,8 @@ function Templates.Tier05(p)
 			"|tip Engineering (needs an Arcanite Bar) or the Auction House.",
 			"collect 4 Greater Eternal Essence##16203 |q 8921/2",
 			"collect 10 Stonescale Oil##13423 |q 8921/3",
-			"collect 25 Volcanic Ash##22338 |q 8921/4",
-			"|tip Loot the Volcanic Ash nodes by the lava pools of Burning Steppes. Quest-only item.",
+			"collect 25 Volcanic Ash##22338 |q 8921/4 |goto Burning Steppes 59.1,43.6",
+			"|tip Loot the Volcanic Ash piles near the lava pools all over Burning Steppes. Quest-only item.",
 			"Have 40 gold for the turn-in |complete GetMoney() >= 400000 or completedq(8921)",
 			"step", MUX, format("turnin The Ectoplasmic Distiller##8921 %s", AT_MUX)),
 	})

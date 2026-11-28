@@ -336,12 +336,30 @@ function Tasks.Active()
 	return id and byId[id] or nil
 end
 
+-- Goal picked in the step list as the arrow's target this session: { task, step, goal }.
+local focus
+
 function Tasks.Select(id, auto)
 	local t = byId[id]
 	if not t then return end
+	if focus and focus.task ~= id then focus = nil end
 	ns.char.task = id
 	ns.char.browse[id] = nil
 	ns.Fire("TASK_SELECTED", t, auto)
+end
+
+-- Points the arrow at one goal of a task; picking the same goal again lets the guide choose.
+function Tasks.SetFocus(t, stepIndex, goalIndex)
+	if Tasks.IsFocus(t, stepIndex, goalIndex) then
+		focus = nil
+	else
+		focus = { task = t.id, step = stepIndex, goal = goalIndex }
+	end
+	ns.Fire("TASK_SELECTED", t)
+end
+
+function Tasks.IsFocus(t, stepIndex, goalIndex)
+	return focus ~= nil and focus.task == t.id and focus.step == stepIndex and focus.goal == goalIndex
 end
 
 function Tasks.SetPlan(id)
@@ -414,23 +432,47 @@ function Tasks.SetHidden(t, on)
 	Tasks.Refresh()
 end
 
--- Where the task's current step wants you to go: loc, title (the NPC to talk to when there is one).
+-- Title for a goal's waypoint: the NPC talked to before it in the step, else the goal's name or text.
+local function goalTitle(t, step, goalIndex)
+	local npc
+	for i = 1, goalIndex do
+		local g = step.goals[i]
+		if g.kind == "talk" and g.visible ~= false then npc = g.name end
+	end
+	local g = step.goals[goalIndex]
+	return npc or g.name or (g.kind == "text" and Goals.Plain(g.text)) or t.title
+end
+
+-- Where the task's current step wants you to go: loc, title. A goal picked with Tasks.SetFocus
+-- wins until it is done.
 function Tasks.Location(t, index)
+	if not index and focus and focus.task == t.id then
+		local step = t.steps[focus.step]
+		local g = step and step.visible and step.goals[focus.goal]
+		if g and g.loc and g.visible ~= false and not g.done then
+			return g.loc, goalTitle(t, step, focus.goal)
+		end
+		focus = nil
+	end
 	index = index or Tasks.StepIndex(t)
 	local step = index and t.steps[index]
 	if not step then return nil end
-	local fallback, title, npc
-	for _, g in ipairs(step.goals) do
-		if g.visible ~= false then
-			if g.kind == "talk" then npc = g.name end
-			if g.loc then
-				if not g.done then return g.loc, npc or g.name or (g.kind == "text" and Goals.Plain(g.text)) or t.title end
-				fallback = fallback or g.loc
-				title = title or npc or g.name
+	-- open goals with a place: the nearest one by travel time (most steps have just one)
+	local open, locs, fallback, fallbackIndex = {}, {}, nil, nil
+	for i, g in ipairs(step.goals) do
+		if g.visible ~= false and g.loc then
+			if not g.done then
+				open[#open + 1] = i
+				locs[#locs + 1] = g.loc
 			end
+			fallback, fallbackIndex = fallback or g.loc, fallbackIndex or i
 		end
 	end
-	return fallback, title or t.title
+	if #open > 0 then
+		local pick = #open > 1 and ns.Nav and ns.Nav.Nearest and ns.Nav.Nearest(step, locs) or 1
+		return locs[pick], goalTitle(t, step, open[pick])
+	end
+	return fallback, fallback and goalTitle(t, step, fallbackIndex) or t.title
 end
 
 ---------------------------------------------------------------- startup

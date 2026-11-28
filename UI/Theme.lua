@@ -436,6 +436,8 @@ function T.Tabs(parent, defs, onSelect)
 		b:SetScript("OnClick", function(self) onSelect(self.key) end)
 		bar.tabs[i] = b
 	end
+	-- the bar needs a size of its own, or the client won't place the tabs anchored to it
+	bar:SetWidth(x)
 	function bar:SetActive(key)
 		self.active = key
 		local r, g, b = T.Accent()

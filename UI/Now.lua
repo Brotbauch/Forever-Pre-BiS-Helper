@@ -129,24 +129,38 @@ ns.UI.RegisterTab("now", "Now", function(parent)
 	local current -- task shown
 	local lastShown -- "taskId:step", to scroll only when the step changes
 
+	-- Click: choose, confirm the shown step, or point the arrow at the goal's place.
 	local function rowClick(self)
 		local g = self.goal
 		if not (g and current) then return end
 		if g.kind == "choose" then
 			Tasks.Choose(g.key, g.value)
-		elseif g.confirm and not g.done then
+		elseif g.confirm and not g.done and self.stepIndex == Tasks.StepIndex(current) then
 			Tasks.Confirm(current, self.stepIndex)
+		elseif g.loc and not g.done then
+			Tasks.SetFocus(current, self.stepIndex, self.goalIndex)
 		end
 	end
 
 	local function rowEnter(self)
 		local g = self.goal
 		if self.clickable then self.hl:SetColorTexture(1, 1, 1, 0.05) end
-		if g and g.id and (g.kind == "collect" or g.kind == "buy" or g.kind == "use") then
-			GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+		if not (g and current) then return end
+		local item = g.id and (g.kind == "collect" or g.kind == "buy" or g.kind == "use")
+		local nav = g.loc and not g.done
+		if not (item or nav) then return end
+		GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+		if item then
 			GameTooltip:SetItemByID(g.id)
-			GameTooltip:Show()
+		else
+			GameTooltip:SetText(Goals.Text(g), 1, 1, 1, 1, true)
 		end
+		if nav then
+			local picked = Tasks.IsFocus(current, self.stepIndex, self.goalIndex)
+			GameTooltip:AddLine(picked and "Click to let the guide pick the arrow's target again."
+				or "Click to point the arrow here.", 0.6, 0.6, 0.6, true)
+		end
+		GameTooltip:Show()
 	end
 
 	local function rowLeave(self)
@@ -180,6 +194,9 @@ ns.UI.RegisterTab("now", "Now", function(parent)
 		row.tips = T.Text(row, 12, T.DIM)
 		row.tips:SetPoint("TOPLEFT", row.text, "BOTTOMLEFT", 0, -3)
 		row.tips:SetSpacing(2)
+		-- pin: the goal has a place; accent when the arrow points there
+		row.pin = T.Icon(row, "Pin", 13)
+		row.pin:SetPoint("TOPRIGHT", -14, 0)
 		row:SetScript("OnClick", rowClick)
 		row:SetScript("OnEnter", rowEnter)
 		row:SetScript("OnLeave", rowLeave)
@@ -273,7 +290,9 @@ ns.UI.RegisterTab("now", "Now", function(parent)
 	local suggestion
 
 	-- Lays out every visible step; returns the top and bottom of the shown step.
-	local function layoutSteps(t, index, listWidth)
+	-- targetLoc: the place the arrow points to, so its goal's pin lights up.
+	local function layoutSteps(t, index, listWidth, targetLoc)
+		local r, g, b = T.Accent()
 		local y, nr, nh, nn, number = -8, 0, 0, 0, 0
 		local curTop, curBottom
 		for i, step in ipairs(t.steps) do
@@ -308,18 +327,25 @@ ns.UI.RegisterTab("now", "Now", function(parent)
 				end
 
 				local anyRequired = false
-				for _, goal in ipairs(step.goals) do
+				for gi, goal in ipairs(step.goals) do
 					if goal.visible then
 						if goal.required then anyRequired = true end
 						nr = nr + 1
 						local row = getRow(nr)
-						row.goal, row.stepIndex = goal, i
-						row.clickable = goal.kind == "choose" or (isCur and goal.confirm and not goal.done)
+						local nav = goal.loc ~= nil and not goal.done
+						row.goal, row.stepIndex, row.goalIndex = goal, i, gi
+						row.clickable = goal.kind == "choose" or (isCur and goal.confirm and not goal.done) or nav
 						row:SetWidth(listWidth)
-						row.text:SetWidth(listWidth - 56)
-						row.tips:SetWidth(listWidth - 56)
+						row.text:SetWidth(listWidth - 72)
+						row.tips:SetWidth(listWidth - 72)
 						row.text:SetText(Goals.Text(goal))
 						row.text:SetTextColor(1, 1, 1, goal.done and 0.5 or 0.9)
+						row.pin:SetShown(nav)
+						if nav and goal.loc == targetLoc then
+							row.pin:SetVertexColor(r, g, b, 1)
+						else
+							row.pin:SetVertexColor(1, 1, 1, 0.3)
+						end
 						if #goal.tips > 0 then
 							row.tips:SetText(Goals.Emphasis(concat(goal.tips, "\n")))
 							row.tips:Show()
@@ -406,7 +432,7 @@ ns.UI.RegisterTab("now", "Now", function(parent)
 			doneBtn:Enable()
 			doneBtn:SetText(ns.char.manual[t.id] and "Undo done" or "Mark done")
 
-			local y, curTop, curBottom = layoutSteps(t, index, listWidth)
+			local y, curTop, curBottom = layoutSteps(t, index, listWidth, (Tasks.Location(t)))
 			if curTop then
 				curGlow:ClearAllPoints()
 				curGlow:SetPoint("TOPLEFT", 0, curTop + 2)
